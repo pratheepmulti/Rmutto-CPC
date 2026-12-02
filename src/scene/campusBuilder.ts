@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  createBuildingSignTextTexture,
   createContactShadowTexture,
   createCourtyardTexture,
   createGlowSpriteTexture,
@@ -81,29 +82,6 @@ function addShadows(obj: THREE.Object3D, cast = true, receive = true) {
       child.receiveShadow = receive;
     }
   });
-}
-
-function createPitchedRoof(
-  width: number,
-  depth: number,
-  height: number,
-  material: THREE.Material
-): THREE.Mesh {
-  const shape = new THREE.Shape();
-  shape.moveTo(-width / 2, 0);
-  shape.lineTo(width / 2, 0);
-  shape.lineTo(0, height);
-  shape.closePath();
-
-  const geom = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: false,
-  });
-  geom.translate(0, 0, -depth / 2);
-  const mesh = new THREE.Mesh(geom, material);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 export function buildCampusScene(
@@ -671,17 +649,30 @@ export function buildCampusScene(
   pedRight.position.set(signCenterX + 1.75, CAMPUS_Y + 3.55, signZ);
   pedRight.rotation.z = -0.15;
   frontGateGroup.add(pedRight);
-  const crestBack = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.56, 16), matMarble);
-  crestBack.rotation.x = Math.PI / 2;
-  crestBack.position.set(signCenterX, CAMPUS_Y + 3.82, signZ);
-  frontGateGroup.add(crestBack);
-  const crestGold = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.62, 16), matGold);
-  crestGold.rotation.x = Math.PI / 2;
-  crestGold.position.set(signCenterX, CAMPUS_Y + 3.82, signZ + 0.04);
-  frontGateGroup.add(crestGold);
-  const crestSpire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 8), matGold);
-  crestSpire.position.set(signCenterX, CAMPUS_Y + 4.7, signZ + 0.02);
-  frontGateGroup.add(crestSpire);
+  const crestPedestal = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.34, 0.6), matMarble);
+  crestPedestal.position.set(signCenterX, CAMPUS_Y + 3.76, signZ);
+  frontGateGroup.add(crestPedestal);
+
+  // Authentic RMUTTO Royal Emblem (logo_rmutto.png) mounted prominently atop the University Sign!
+  const rmuttoLogoTex = new THREE.TextureLoader().load('/assets/aistudio/logo_rmutto_d274f0e4.png');
+  rmuttoLogoTex.colorSpace = THREE.SRGBColorSpace;
+  rmuttoLogoTex.anisotropy = Math.min(8, maxAnisotropy);
+  const rmuttoLogoMat = new THREE.MeshStandardMaterial({
+    map: rmuttoLogoTex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: rmuttoLogoTex,
+    emissiveIntensity: 0.35,
+    transparent: true,
+    alphaTest: 0.12,
+    side: THREE.DoubleSide,
+    roughness: 0.32,
+    metalness: 0.1,
+  });
+  disposables.push(rmuttoLogoTex, rmuttoLogoMat);
+
+  const rmuttoLogoPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 2.92), rmuttoLogoMat);
+  rmuttoLogoPlane.position.set(signCenterX, CAMPUS_Y + 4.38, signZ + 0.36);
+  frontGateGroup.add(rmuttoLogoPlane);
   for (const px of [signCenterX - 3.95, signCenterX + 3.95]) {
     const sp = new THREE.Mesh(new THREE.BoxGeometry(0.92, 3.35, 0.92), matMarble);
     sp.position.set(px, CAMPUS_Y + 1.68, signZ);
@@ -770,6 +761,7 @@ export function buildCampusScene(
   frontGateGroup.add(guardGroup);
 
   addShadows(frontGateGroup);
+  rmuttoLogoPlane.castShadow = false;
   markLocation(frontGateGroup, 'front-gate', clickableMeshes);
   scene.add(frontGateGroup);
   interactiveGroups.set('front-gate', frontGateGroup);
@@ -875,28 +867,390 @@ export function buildCampusScene(
   scene.add(bldg08);
   interactiveGroups.set('bldg-08', bldg08);
 
-  // --- BLDG 06: อาคาร 6 อเนกประสงค์ 8 ชั้น ทรงตัว L (Faithfully modeled on b61.jpg!) ---
+  // Shared Helper: Seated student in Traditional Thai Attire (ชุดไทย) & Study Table Sets (used by BLDG 06 & BLDG 09)
+  const matLaptopBody = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.5 });
+  const matLaptopScreen = new THREE.MeshStandardMaterial({
+    color: 0xbfdbfe,
+    emissive: new THREE.Color(0x60a5fa),
+    emissiveIntensity: 0.45,
+    roughness: 0.2,
+  });
+  const matNotebook = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.75 });
+  const seatedSkinPalette = [0xf5cfa0, 0xf0c294, 0xe8b584, 0xf8d8b4];
+  const seatedHairPalette = [0x1e1b18, 0x2c221e, 0x3b2a22];
+  const seatedSabaiColors = [0xf472b6, 0xfbbf24, 0xa855f7, 0x10b981, 0x38bdf8, 0xf97316];
+  const seatedPhaSinColors = [0x7e22ce, 0xbe123c, 0x1d4ed8, 0x047857, 0x9a3412, 0x86198f];
+  const seatedRajTunicColors = [0xfffbeb, 0xfef3c7, 0xe0f2fe, 0xf3e8ff, 0xfce7f3];
+  const seatedChongColors = [0x581c87, 0x991b1b, 0x1e3a8a, 0x065f46, 0x92400e];
+  const seatedDarkShoeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+  const seatedSockMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 });
+  const seatedSabaiMats = seatedSabaiColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.16, flatShading: true })
+  );
+  const seatedPhaSinMats = seatedPhaSinColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.12, flatShading: true })
+  );
+  const seatedRajMats = seatedRajTunicColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.58, metalness: 0.08, flatShading: true })
+  );
+  const seatedChongMats = seatedChongColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.1, flatShading: true })
+  );
+  disposables.push(
+    matLaptopBody,
+    matLaptopScreen,
+    matNotebook,
+    seatedDarkShoeMat,
+    seatedSockMat,
+    ...seatedSabaiMats,
+    ...seatedPhaSinMats,
+    ...seatedRajMats,
+    ...seatedChongMats
+  );
+
+  const createSeatedStudent = (x: number, z: number, rotY: number, seed: number): THREE.Group => {
+    const sg = new THREE.Group();
+    sg.position.set(x, 0.2, z);
+    sg.rotation.y = rotY;
+    const isFemale = seed % 2 === 0;
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: seatedSkinPalette[seed % seatedSkinPalette.length],
+      roughness: 0.72,
+      flatShading: true,
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: seatedHairPalette[seed % seatedHairPalette.length],
+      roughness: 0.85,
+      flatShading: true,
+    });
+    disposables.push(skinMat, hairMat);
+
+    const sabaiMat = seatedSabaiMats[seed % seatedSabaiMats.length];
+    const phaSinMat = seatedPhaSinMats[(seed * 3) % seatedPhaSinMats.length];
+    const rajMat = seatedRajMats[seed % seatedRajMats.length];
+    const chongMat = seatedChongMats[(seed * 2) % seatedChongMats.length];
+
+    if (isFemale) {
+      // ชุดไทยห่มสไบ + ผ้าซิ่น + เข็มขัดทอง
+      const upperBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.19), skinMat);
+      upperBase.position.set(0, 0.69, 0.03);
+      upperBase.rotation.x = 0.16;
+      sg.add(upperBase);
+
+      const sabaiWrap = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.22), sabaiMat);
+      sabaiWrap.position.set(0, 0.65, 0.035);
+      sabaiWrap.rotation.x = 0.16;
+      sg.add(sabaiWrap);
+
+      const sabaiSash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.23), sabaiMat);
+      sabaiSash.position.set(-0.04, 0.72, 0.03);
+      sabaiSash.rotation.set(0.16, 0, 0.46);
+      sg.add(sabaiSash);
+
+      const sabaiTail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.05), sabaiMat);
+      sabaiTail.position.set(-0.09, 0.62, -0.11);
+      sabaiTail.rotation.x = 0.28;
+      sg.add(sabaiTail);
+
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.06, 0.24), matGold);
+      belt.position.set(0, 0.51, 0.04);
+      sg.add(belt);
+    } else {
+      // ชุดไทยราชปะแตน / เสื้อพระราชทานคอตั้ง + ผ้าคาดเอว
+      const tunic = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.41, 0.21), rajMat);
+      tunic.position.set(0, 0.68, 0.03);
+      tunic.rotation.x = 0.16;
+      sg.add(tunic);
+
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.08, 8), rajMat);
+      collar.position.set(0, 0.9, 0.06);
+      sg.add(collar);
+
+      const buttons = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.28, 0.03), matGold);
+      buttons.position.set(0, 0.71, 0.14);
+      buttons.rotation.x = 0.16;
+      sg.add(buttons);
+
+      const waistSash = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.24), sabaiMat);
+      waistSash.position.set(0, 0.52, 0.04);
+      sg.add(waistSash);
+    }
+
+    // Head & Hair tilted slightly down focusing on work
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.175, 1), skinMat);
+    head.position.set(0, 1.04, 0.07);
+    sg.add(head);
+
+    const hair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.19, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      hairMat
+    );
+    hair.position.set(0, 1.07, 0.06);
+    hair.rotation.x = -0.1;
+    sg.add(hair);
+
+    if (isFemale) {
+      const bun = new THREE.Mesh(new THREE.DodecahedronGeometry(0.105, 0), hairMat);
+      bun.position.set(0, 1.06, -0.12);
+      sg.add(bun);
+      const pin = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), matGold);
+      pin.position.set(0.08, 1.1, -0.1);
+      sg.add(pin);
+    }
+
+    const hip = new THREE.Mesh(
+      new THREE.BoxGeometry(isFemale ? 0.36 : 0.39, 0.18, 0.31),
+      isFemale ? phaSinMat : chongMat
+    );
+    hip.position.set(0, 0.44, 0.06);
+    sg.add(hip);
+
+    if (isFemale) {
+      const skirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.34, 0.16), phaSinMat);
+      skirtFront.position.set(0, 0.24, 0.19);
+      sg.add(skirtFront);
+      const goldHem = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.065, 0.17), matGold);
+      goldHem.position.set(0, 0.09, 0.19);
+      sg.add(goldHem);
+      for (const lx of [-0.09, 0.09]) {
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.15), matGold);
+        shoe.position.set(lx, 0.035, 0.23);
+        sg.add(shoe);
+      }
+    } else {
+      for (const lx of [-0.09, 0.09]) {
+        const sock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.1), seatedSockMat);
+        sock.position.set(lx, 0.22, 0.2);
+        sg.add(sock);
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.16), seatedDarkShoeMat);
+        shoe.position.set(lx, 0.04, 0.23);
+        sg.add(shoe);
+      }
+    }
+
+    for (const ax of [-0.21, 0.21]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.09), isFemale ? skinMat : rajMat);
+      arm.position.set(ax, 0.72, 0.17);
+      arm.rotation.x = -1.05;
+      sg.add(arm);
+    }
+
+    return sg;
+  };
+
+  let seatedSeed = 0;
+  const addStudyTableWithStudents = (
+    parent: THREE.Group,
+    tx: number,
+    tz: number,
+    sitters: Array<{ dx: number; side: 1 | -1; hasLaptop: boolean }>
+  ) => {
+    parent.add(createWoodTableSet(tx, tz, undefined, 0.2));
+
+    sitters.forEach((s) => {
+      const seatZ = tz + s.side * 0.66;
+      const facing = s.side === 1 ? Math.PI : 0;
+      parent.add(createSeatedStudent(tx + s.dx, seatZ, facing, seatedSeed++));
+
+      const itemZ = tz + s.side * 0.22;
+      if (s.hasLaptop) {
+        const laptop = new THREE.Group();
+        laptop.position.set(tx + s.dx, 0.94, itemZ);
+        laptop.rotation.y = facing;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.22), matLaptopBody);
+        laptop.add(base);
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.025), matLaptopScreen);
+        screen.position.set(0, 0.1, 0.1);
+        screen.rotation.x = -0.22;
+        laptop.add(screen);
+        parent.add(laptop);
+      } else {
+        const book = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.2), matNotebook);
+        book.position.set(tx + s.dx, 0.945, itemZ);
+        book.rotation.y = 0.2;
+        parent.add(book);
+      }
+    });
+  };
+
+  // --- BLDG 06: อาคาร 6 อเนกประสงค์ 8 ชั้น ทรงตัว L (ชั้น 1 พื้นที่โล่ง ที่นั่ง 9 ชุด + นักศึกษานั่งทำงานและเดินใต้อาคาร!) ---
   const bldg06 = new THREE.Group();
   bldg06.position.set(-23.5, CAMPUS_Y, -14.5);
 
-  // Arm A (Back long wing of L) + Arm B (Front-Left perpendicular wing of L), both 8 stories tall
-  const b6ArmABase = new THREE.Mesh(new THREE.BoxGeometry(20.4, 0.8, 9.8), matConcrete);
-  b6ArmABase.position.set(1.0, 0.4, -3.4);
+  // Open 1st-floor tiled L-shaped platform (non-overlapping Arm A + Arm B extension for zero Z-fighting!)
+  const b6ArmABase = new THREE.Mesh(new THREE.BoxGeometry(20.4, 0.18, 9.8), matWalkway);
+  b6ArmABase.position.set(1.0, 0.09, -3.4);
+  b6ArmABase.receiveShadow = true;
   bldg06.add(b6ArmABase);
-  const b6ArmABody = new THREE.Mesh(new THREE.BoxGeometry(19.6, 14.8, 9.0), matLightGrayWall);
-  b6ArmABody.position.set(1.0, 8.2, -3.4);
+
+  const b6ArmBBase = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.18, 8.2), matWalkway);
+  b6ArmBBase.position.set(-4.3, 0.09, 5.6);
+  b6ArmBBase.receiveShadow = true;
+  bldg06.add(b6ArmBBase);
+
+  const b6ArmAInlay = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.04, 9.0), matPureWhite);
+  b6ArmAInlay.position.set(1.0, 0.19, -3.4);
+  b6ArmAInlay.receiveShadow = true;
+  bldg06.add(b6ArmAInlay);
+
+  const b6ArmBInlay = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.04, 8.2), matPureWhite);
+  b6ArmBInlay.position.set(-4.3, 0.19, 5.2);
+  b6ArmBInlay.receiveShadow = true;
+  bldg06.add(b6ArmBInlay);
+
+  // Perimeter structural white pilotis columns supporting Floors 2–8 (leaving the entire L-shaped 1st floor wide open!)
+  const b6PilotisCoords: Array<[number, number]> = [
+    // Arm A back edge
+    [-8.2, -7.6],
+    [-3.6, -7.6],
+    [1.0, -7.6],
+    [5.6, -7.6],
+    [10.2, -7.6],
+    // Arm A front edge (east of L-junction)
+    [0.2, 0.8],
+    [5.6, 0.8],
+    [10.2, 0.8],
+    // Arm B outer-left edge
+    [-8.2, -3.4],
+    [-8.2, 0.8],
+    [-8.2, 4.8],
+    [-8.2, 8.8],
+    // Arm B inner-right edge
+    [-0.1, 4.8],
+    [-0.1, 8.8],
+  ];
+  b6PilotisCoords.forEach(([cx, cz]) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.46, 2.86, 0.46), matPureWhite);
+    col.position.set(cx, 1.62, cz);
+    bldg06.add(col);
+  });
+
+  // White ground-floor ceiling soffits (non-overlapping L-shape) + warm recessed ceiling light strips + night PointLights
+  const b6CeilingA = new THREE.Mesh(new THREE.BoxGeometry(19.8, 0.18, 9.2), matPureWhite);
+  b6CeilingA.position.set(1.0, 3.04, -3.4);
+  bldg06.add(b6CeilingA);
+
+  const b6CeilingB = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.18, 8.2), matPureWhite);
+  b6CeilingB.position.set(-4.3, 3.04, 5.3);
+  bldg06.add(b6CeilingB);
+
+  for (const lx of [-4.2, 0.4, 4.8, 8.8]) {
+    const stripA = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.24), matLampBulb);
+    stripA.position.set(lx, 2.93, -3.4);
+    bldg06.add(stripA);
+  }
+  for (const lz of [1.2, 4.4, 7.6]) {
+    const stripB = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 1.8), matLampBulb);
+    stripB.position.set(-4.2, 2.93, lz);
+    bldg06.add(stripB);
+  }
+
+  const b6LoungeLightA = new THREE.PointLight(0xffe4b5, 0, 22, 1.6);
+  b6LoungeLightA.position.set(2.5, 2.6, -3.4);
+  bldg06.add(b6LoungeLightA);
+  nightPointLights.push(b6LoungeLightA);
+
+  const b6LoungeLightB = new THREE.PointLight(0xffe4b5, 0, 18, 1.6);
+  b6LoungeLightB.position.set(-4.2, 2.6, 4.2);
+  bldg06.add(b6LoungeLightB);
+  nightPointLights.push(b6LoungeLightB);
+
+  // Exactly 9 Seating Table Sets under BLDG 06 (5 sets in Arm A + 4 sets in Arm B — wide L-shaped central aisle open!)
+  const b6TableCoords: Array<[number, number, Array<{ dx: number; side: 1 | -1; hasLaptop: boolean }>]> = [
+    // Arm A Back row (3 sets)
+    [
+      8.2,
+      -6.0,
+      [
+        { dx: -0.34, side: 1, hasLaptop: true },
+        { dx: 0.34, side: -1, hasLaptop: false },
+      ],
+    ],
+    [
+      3.6,
+      -6.0,
+      [
+        { dx: -0.32, side: 1, hasLaptop: true },
+        { dx: 0.32, side: 1, hasLaptop: true },
+      ],
+    ],
+    [
+      -1.2,
+      -6.0,
+      [
+        { dx: 0.0, side: 1, hasLaptop: true },
+        { dx: -0.34, side: -1, hasLaptop: false },
+      ],
+    ],
+    // Arm A Front row (2 sets)
+    [
+      7.8,
+      -0.8,
+      [
+        { dx: -0.34, side: -1, hasLaptop: true },
+        { dx: 0.34, side: 1, hasLaptop: true },
+      ],
+    ],
+    [
+      3.2,
+      -0.8,
+      [
+        { dx: 0.0, side: -1, hasLaptop: true },
+        { dx: 0.34, side: 1, hasLaptop: false },
+      ],
+    ],
+    // Arm B Outer-Left row (2 sets)
+    [
+      -6.7,
+      2.0,
+      [
+        { dx: -0.32, side: 1, hasLaptop: true },
+        { dx: 0.34, side: -1, hasLaptop: false },
+      ],
+    ],
+    [
+      -6.7,
+      6.4,
+      [
+        { dx: -0.34, side: -1, hasLaptop: true },
+        { dx: 0.32, side: 1, hasLaptop: true },
+      ],
+    ],
+    // Arm B Courtyard-Facing row (2 sets)
+    [
+      -1.7,
+      3.0,
+      [
+        { dx: 0.0, side: 1, hasLaptop: true },
+        { dx: -0.34, side: -1, hasLaptop: true },
+      ],
+    ],
+    [
+      -1.7,
+      7.0,
+      [
+        { dx: -0.34, side: 1, hasLaptop: false },
+        { dx: 0.32, side: -1, hasLaptop: true },
+      ],
+    ],
+  ];
+
+  b6TableCoords.forEach(([tx, tz, sitters]) => {
+    addStudyTableWithStudents(bldg06, tx, tz, sitters);
+  });
+
+  // Upper Building Volumes (Floors 2–8) raised cleanly above the open 1st-floor pilotis lounge!
+  const b6ArmABody = new THREE.Mesh(new THREE.BoxGeometry(19.6, 12.5, 9.0), matLightGrayWall);
+  b6ArmABody.position.set(1.0, 9.35, -3.4);
   bldg06.add(b6ArmABody);
 
-  const b6ArmBBase = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.8, 12.6), matConcrete);
-  b6ArmBBase.position.set(-4.3, 0.4, 3.4);
-  bldg06.add(b6ArmBBase);
-  const b6ArmBBody = new THREE.Mesh(new THREE.BoxGeometry(9.0, 14.8, 11.8), matLightGrayWall);
-  b6ArmBBody.position.set(-4.3, 8.2, 3.4);
+  const b6ArmBBody = new THREE.Mesh(new THREE.BoxGeometry(9.0, 12.5, 11.8), matLightGrayWall);
+  b6ArmBBody.position.set(-4.3, 9.35, 3.4);
   bldg06.add(b6ArmBBody);
 
-  // Lower/Mid 6 floors: crisp light-gray projecting balconies + blue-tinted windows (from b61.jpg!)
-  for (let f = 0; f < 6; f++) {
-    const fy = 1.8 + f * 1.72;
+  // Floors 2–6: crisp light-gray projecting balconies + blue-tinted windows (from b61.jpg!)
+  for (let f = 1; f < 6; f++) {
+    const fy = 3.85 + (f - 1) * 1.7;
     const wm = f % 2 === 0 ? matWinBright : matWinWarm;
     const winA = new THREE.Mesh(new THREE.BoxGeometry(19.76, 0.78, 9.16), wm);
     winA.position.set(1.0, fy, -3.4);
@@ -913,7 +1267,7 @@ export function buildCampusScene(
     bldg06.add(balB);
   }
 
-  // Top 2 floors (floors 7-8): distinctive slate-gray louvered facade bands (exact detail from b61.jpg!)
+  // Top 2 floors (floors 7–8): distinctive slate-gray louvered facade bands (exact detail from b61.jpg!)
   const b6TopLouverA = new THREE.Mesh(new THREE.BoxGeometry(19.72, 3.2, 9.16), matTrimSlate);
   b6TopLouverA.position.set(1.0, 13.7, -3.4);
   bldg06.add(b6TopLouverA);
@@ -921,24 +1275,25 @@ export function buildCampusScene(
   b6TopLouverB.position.set(-4.3, 13.7, 3.4);
   bldg06.add(b6TopLouverB);
 
-  // Signature BOLD DEEP-PURPLE vertical structural ribs & cantilevered roof brackets (iconic feature of b61.jpg!)
+  // Signature BOLD DEEP-PURPLE vertical structural ribs & cantilevered roof brackets along outer L-perimeter!
   for (let rx = -7.2; rx <= 9.2; rx += 4.1) {
-    // Full-height purple vertical fin on front & back of Arm A
     for (const rz of [-8.05, 1.25]) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.46, 15.2, 0.55), matDeepPurple);
-      rib.position.set(rx, 8.4, rz);
+      // Skip ribs that would drop inside the open L-junction corridor on Arm B
+      if (rz > 0 && rx < 0.5) continue;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.46, 15.6, 0.55), matDeepPurple);
+      rib.position.set(rx, 8.0, rz);
       bldg06.add(rib);
-      // Angled purple roof bracket jutting out at top!
       const brk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 1.35), matDeepPurple);
       brk.position.set(rx, 15.6, rz + (rz > 0 ? 0.35 : -0.35));
       bldg06.add(brk);
     }
   }
   for (let rz = -1.5; rz <= 8.5; rz += 3.3) {
-    // Full-height purple vertical ribs on West & East faces of Arm B
     for (const rx of [-9.0, 0.4]) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.55, 15.2, 0.46), matDeepPurple);
-      rib.position.set(rx, 8.4, rz);
+      // Skip ribs on inner east face that would drop inside the open L-junction corridor of Arm A
+      if (rx > -4 && rz < 1.2) continue;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.55, 15.6, 0.46), matDeepPurple);
+      rib.position.set(rx, 8.0, rz);
       bldg06.add(rib);
       const brk = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.55, 0.42), matDeepPurple);
       brk.position.set(rx + (rx < -4 ? -0.35 : 0.35), 15.6, rz);
@@ -1010,187 +1365,6 @@ export function buildCampusScene(
   bldg09.add(b9LoungeLight);
   nightPointLights.push(b9LoungeLight);
 
-  // Helper: Cute seated student in Traditional Thai Attire (ชุดไทย) working under BLDG 09!
-  const matLaptopBody = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.5 });
-  const matLaptopScreen = new THREE.MeshStandardMaterial({
-    color: 0xbfdbfe,
-    emissive: new THREE.Color(0x60a5fa),
-    emissiveIntensity: 0.45,
-    roughness: 0.2,
-  });
-  const matNotebook = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.75 });
-  const b9SkinPalette = [0xf5cfa0, 0xf0c294, 0xe8b584, 0xf8d8b4];
-  const b9HairPalette = [0x1e1b18, 0x2c221e, 0x3b2a22];
-  const b9SabaiColors = [0xf472b6, 0xfbbf24, 0xa855f7, 0x10b981, 0x38bdf8, 0xf97316];
-  const b9PhaSinColors = [0x7e22ce, 0xbe123c, 0x1d4ed8, 0x047857, 0x9a3412, 0x86198f];
-  const b9RajTunicColors = [0xfffbeb, 0xfef3c7, 0xe0f2fe, 0xf3e8ff, 0xfce7f3];
-  const b9ChongColors = [0x581c87, 0x991b1b, 0x1e3a8a, 0x065f46, 0x92400e];
-  const b9DarkShoeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
-  const b9SockMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 });
-  const b9SabaiMats = b9SabaiColors.map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.16, flatShading: true })
-  );
-  const b9PhaSinMats = b9PhaSinColors.map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.12, flatShading: true })
-  );
-  const b9RajMats = b9RajTunicColors.map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.58, metalness: 0.08, flatShading: true })
-  );
-  const b9ChongMats = b9ChongColors.map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.1, flatShading: true })
-  );
-  disposables.push(
-    matLaptopBody,
-    matLaptopScreen,
-    matNotebook,
-    b9DarkShoeMat,
-    b9SockMat,
-    ...b9SabaiMats,
-    ...b9PhaSinMats,
-    ...b9RajMats,
-    ...b9ChongMats
-  );
-
-  const createSeatedStudent = (x: number, z: number, rotY: number, seed: number): THREE.Group => {
-    const sg = new THREE.Group();
-    sg.position.set(x, 0.2, z);
-    sg.rotation.y = rotY;
-    const isFemale = seed % 2 === 0;
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: b9SkinPalette[seed % b9SkinPalette.length],
-      roughness: 0.72,
-      flatShading: true,
-    });
-    const hairMat = new THREE.MeshStandardMaterial({
-      color: b9HairPalette[seed % b9HairPalette.length],
-      roughness: 0.85,
-      flatShading: true,
-    });
-    disposables.push(skinMat, hairMat);
-
-    const sabaiMat = b9SabaiMats[seed % b9SabaiMats.length];
-    const phaSinMat = b9PhaSinMats[(seed * 3) % b9PhaSinMats.length];
-    const rajMat = b9RajMats[seed % b9RajMats.length];
-    const chongMat = b9ChongMats[(seed * 2) % b9ChongMats.length];
-
-    if (isFemale) {
-      // ชุดไทยห่มสไบ + ผ้าซิ่น + เข็มขัดทอง
-      const upperBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.19), skinMat);
-      upperBase.position.set(0, 0.69, 0.03);
-      upperBase.rotation.x = 0.16;
-      sg.add(upperBase);
-
-      // Draped silk sabai wrap across chest
-      const sabaiWrap = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.22), sabaiMat);
-      sabaiWrap.position.set(0, 0.65, 0.035);
-      sabaiWrap.rotation.x = 0.16;
-      sg.add(sabaiWrap);
-
-      // Diagonal shoulder sabai sash + trailing back drape
-      const sabaiSash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.23), sabaiMat);
-      sabaiSash.position.set(-0.04, 0.72, 0.03);
-      sabaiSash.rotation.set(0.16, 0, 0.46);
-      sg.add(sabaiSash);
-
-      const sabaiTail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.05), sabaiMat);
-      sabaiTail.position.set(-0.09, 0.62, -0.11);
-      sabaiTail.rotation.x = 0.28;
-      sg.add(sabaiTail);
-
-      // Gold belt (เข็มขัดทอง)
-      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.06, 0.24), matGold);
-      belt.position.set(0, 0.51, 0.04);
-      sg.add(belt);
-    } else {
-      // ชุดไทยราชปะแตน / เสื้อพระราชทานคอตั้ง + ผ้าคาดเอว
-      const tunic = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.41, 0.21), rajMat);
-      tunic.position.set(0, 0.68, 0.03);
-      tunic.rotation.x = 0.16;
-      sg.add(tunic);
-
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.08, 8), rajMat);
-      collar.position.set(0, 0.9, 0.06);
-      sg.add(collar);
-
-      // Gold Raj Pattern buttons down front
-      const buttons = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.28, 0.03), matGold);
-      buttons.position.set(0, 0.71, 0.14);
-      buttons.rotation.x = 0.16;
-      sg.add(buttons);
-
-      // Colorful Thai silk waist sash (ผ้าคาดเอว)
-      const waistSash = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.24), sabaiMat);
-      waistSash.position.set(0, 0.52, 0.04);
-      sg.add(waistSash);
-    }
-
-    // Head & Hair tilted slightly down focusing on work
-    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.175, 1), skinMat);
-    head.position.set(0, 1.04, 0.07);
-    sg.add(head);
-
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.19, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      hairMat
-    );
-    hair.position.set(0, 1.07, 0.06);
-    hair.rotation.x = -0.1;
-    sg.add(hair);
-
-    if (isFemale) {
-      // Traditional Thai hair bun (มวยผม) + golden hairpin (ปิ่นทอง)
-      const bun = new THREE.Mesh(new THREE.DodecahedronGeometry(0.105, 0), hairMat);
-      bun.position.set(0, 1.06, -0.12);
-      sg.add(bun);
-      const pin = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), matGold);
-      pin.position.set(0.08, 1.1, -0.1);
-      sg.add(pin);
-    }
-
-    // Seated hips: Pha Sin (ผ้าซิ่น + เชิงทอง) for female, Chong Kraben (โจงกระเบน) for male
-    const hip = new THREE.Mesh(
-      new THREE.BoxGeometry(isFemale ? 0.36 : 0.39, 0.18, 0.31),
-      isFemale ? phaSinMat : chongMat
-    );
-    hip.position.set(0, 0.44, 0.06);
-    sg.add(hip);
-
-    if (isFemale) {
-      // Long seated Pha Sin covering shins with golden hem border
-      const skirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.34, 0.16), phaSinMat);
-      skirtFront.position.set(0, 0.24, 0.19);
-      sg.add(skirtFront);
-      const goldHem = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.065, 0.17), matGold);
-      goldHem.position.set(0, 0.09, 0.19);
-      sg.add(goldHem);
-      for (const lx of [-0.09, 0.09]) {
-        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.15), matGold);
-        shoe.position.set(lx, 0.035, 0.23);
-        sg.add(shoe);
-      }
-    } else {
-      // Male seated Chong Kraben upper + white knee socks & dark dress shoes
-      for (const lx of [-0.09, 0.09]) {
-        const sock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.1), b9SockMat);
-        sock.position.set(lx, 0.22, 0.2);
-        sg.add(sock);
-        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.16), b9DarkShoeMat);
-        shoe.position.set(lx, 0.04, 0.23);
-        sg.add(shoe);
-      }
-    }
-
-    // Arms reaching forward onto table surface (bare + gold bangle for female, Raj sleeve for male)
-    for (const ax of [-0.21, 0.21]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.09), isFemale ? skinMat : rajMat);
-      arm.position.set(ax, 0.72, 0.17);
-      arm.rotation.x = -1.05;
-      sg.add(arm);
-    }
-
-    return sg;
-  };
-
   // Exactly 7 Seating Table Sets under BLDG 09 (4 on Left row, 3 on Right row — wide central walkway open!)
   const b9TableCoords: Array<[number, number, Array<{ dx: number; side: 1 | -1; hasLaptop: boolean }>]> = [
     // Left row (4 sets)
@@ -1250,35 +1424,8 @@ export function buildCampusScene(
     ],
   ];
 
-  let seatedSeed = 0;
   b9TableCoords.forEach(([tx, tz, sitters]) => {
-    bldg09.add(createWoodTableSet(tx, tz, undefined, 0.2));
-
-    sitters.forEach((s) => {
-      const seatZ = tz + s.side * 0.66;
-      const facing = s.side === 1 ? Math.PI : 0; // face inward toward the table
-      bldg09.add(createSeatedStudent(tx + s.dx, seatZ, facing, seatedSeed++));
-
-      // Place laptop or open notebook on the table right in front of the student
-      const itemZ = tz + s.side * 0.22;
-      if (s.hasLaptop) {
-        const laptop = new THREE.Group();
-        laptop.position.set(tx + s.dx, 0.94, itemZ);
-        laptop.rotation.y = facing;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.22), matLaptopBody);
-        laptop.add(base);
-        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.025), matLaptopScreen);
-        screen.position.set(0, 0.1, 0.1);
-        screen.rotation.x = -0.22;
-        laptop.add(screen);
-        bldg09.add(laptop);
-      } else {
-        const book = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.2), matNotebook);
-        book.position.set(tx + s.dx, 0.945, itemZ);
-        book.rotation.y = 0.2;
-        bldg09.add(book);
-      }
-    });
+    addStudyTableWithStudents(bldg09, tx, tz, sitters);
   });
 
   // Signature Royal Purple ground-level horizontal motto beam (matching b9.jfif!)
@@ -1286,32 +1433,32 @@ export function buildCampusScene(
   b9PurpleFascia.position.y = 3.22;
   bldg09.add(b9PurpleFascia);
 
-  // Recessed glazed core for the 6 upper grid floors (matching the tall crisp waffle-grid of b9.jfif!)
-  const b9UpperCore = new THREE.Mesh(new THREE.BoxGeometry(8.6, 8.6, 14.4), matWinWarm);
-  b9UpperCore.position.y = 7.9;
+  // Recessed glazed core for the 8 upper grid floors (Floor 1 open lounge + Floors 2–9 = 9 stories total!)
+  const b9UpperCore = new THREE.Mesh(new THREE.BoxGeometry(8.6, 13.2, 14.4), matWinWarm);
+  b9UpperCore.position.y = 10.26;
   bldg09.add(b9UpperCore);
 
-  // Horizontal balcony slabs (6 crisp waffle rows)
-  for (let f = 0; f <= 6; f++) {
-    const fy = 3.7 + f * 1.42;
+  // Horizontal balcony slabs (8 crisp upper waffle rows -> 9 stories total!)
+  for (let f = 0; f <= 8; f++) {
+    const fy = 3.66 + f * 1.65;
     const slab = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.34, 15.1), matCreamWall);
     slab.position.y = fy;
     bldg09.add(slab);
   }
   // Vertical concrete pilasters creating the signature deep rectangular grid bays facing the lawn!
   for (let pz = -7.3; pz <= 7.3; pz += 2.08) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(9.55, 8.65, 0.32), matCreamWall);
-    fin.position.set(0, 8.0, pz);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(9.55, 13.3, 0.32), matCreamWall);
+    fin.position.set(0, 10.26, pz);
     bldg09.add(fin);
   }
-  // Solid warm cream end walls
+  // Solid warm cream end walls spanning floors 2–9
   for (const ez of [-7.4, 7.4]) {
-    const endW = new THREE.Mesh(new THREE.BoxGeometry(9.6, 8.8, 0.45), matCreamWall);
-    endW.position.set(0, 8.0, ez);
+    const endW = new THREE.Mesh(new THREE.BoxGeometry(9.6, 13.4, 0.45), matCreamWall);
+    endW.position.set(0, 10.26, ez);
     bldg09.add(endW);
   }
 
-  // Large framed celebratory vinyl banner on the blank front (+Z) wall of BLDG 09
+  // Large framed celebratory vinyl banner centered on the 9-story blank front (+Z) wall of BLDG 09
   const b9BannerTex = new THREE.TextureLoader().load('/assets/aistudio/image_3f638eb7.png');
   b9BannerTex.colorSpace = THREE.SRGBColorSpace;
   b9BannerTex.anisotropy = Math.min(8, maxAnisotropy);
@@ -1331,31 +1478,36 @@ export function buildCampusScene(
   });
   disposables.push(b9BannerTex, b9BannerFrameMat, b9BannerMat);
 
-  const b9BannerBacking = new THREE.Mesh(new THREE.BoxGeometry(6.08, 7.98, 0.12), b9BannerFrameMat);
-  b9BannerBacking.position.set(0, 8.02, 7.68);
+  const b9BannerBacking = new THREE.Mesh(new THREE.BoxGeometry(7.06, 9.26, 0.12), b9BannerFrameMat);
+  b9BannerBacking.position.set(0, 10.25, 7.68);
   bldg09.add(b9BannerBacking);
 
-  const b9BannerFace = new THREE.Mesh(new THREE.PlaneGeometry(5.82, 7.72), b9BannerMat);
-  b9BannerFace.position.set(0, 8.02, 7.76);
+  const b9BannerFace = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 9.0), b9BannerMat);
+  b9BannerFace.position.set(0, 10.25, 7.76);
   bldg09.add(b9BannerFace);
 
   // Two small top accent lamps illuminating the BLDG 09 front banner
-  for (const lx of [-1.8, 1.8]) {
+  for (const lx of [-2.1, 2.1]) {
     const lampArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.55), matTrimSlate);
-    lampArm.position.set(lx, 12.06, 7.9);
+    lampArm.position.set(lx, 15.02, 7.9);
     bldg09.add(lampArm);
     const lampHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.22), matLampBulb);
-    lampHead.position.set(lx, 12.0, 8.15);
+    lampHead.position.set(lx, 14.96, 8.15);
     bldg09.add(lampHead);
   }
 
-  // Signature Bright Terracotta-Orange Pitched Roof + Top Fascia!
-  const b9Roof = createPitchedRoof(10.4, 15.6, 2.5, matOrangeRoof);
-  b9Roof.position.y = 12.35;
-  bldg09.add(b9Roof);
-  const b9Ridge = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.26, 15.7), matPureWhite);
-  b9Ridge.position.y = 14.9;
-  bldg09.add(b9Ridge);
+  // Clean flat rooftop deck + crisp perimeter parapet wall atop 9th floor
+  const b9Parapet = new THREE.Mesh(new THREE.BoxGeometry(9.9, 0.72, 15.4), matCreamWall);
+  b9Parapet.position.y = 17.24;
+  bldg09.add(b9Parapet);
+  const b9RoofDeck = new THREE.Mesh(new THREE.BoxGeometry(9.1, 0.16, 14.6), matConcrete);
+  b9RoofDeck.position.y = 17.56;
+  bldg09.add(b9RoofDeck);
+  for (const hz of [-4.2, 0.4, 4.4]) {
+    const hvac = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.65, 1.5), matHvac);
+    hvac.position.set(0, 17.96, hz);
+    bldg09.add(hvac);
+  }
 
   addContactShadow(-19.0, 5.5, 10.6, 16.0);
   addShadows(bldg09);
@@ -1580,6 +1732,45 @@ export function buildCampusScene(
     endTower.position.set(0, 5.15, ez);
     bldg04.add(endTower);
   }
+
+  // Large framed RMUTTO Admission 2570 banner mounted on the blank front (+Z) wall of BLDG 04
+  const b4BannerTex = new THREE.TextureLoader().load('/assets/aistudio/admiss70_432db92b.jpg');
+  b4BannerTex.colorSpace = THREE.SRGBColorSpace;
+  b4BannerTex.anisotropy = Math.min(8, maxAnisotropy);
+
+  const b4BannerFrameMat = new THREE.MeshStandardMaterial({
+    color: 0x1d4ed8,
+    roughness: 0.35,
+    metalness: 0.4,
+  });
+  const b4BannerMat = new THREE.MeshStandardMaterial({
+    map: b4BannerTex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: b4BannerTex,
+    emissiveIntensity: 0.26,
+    roughness: 0.42,
+    metalness: 0.04,
+  });
+  disposables.push(b4BannerTex, b4BannerFrameMat, b4BannerMat);
+
+  const b4BannerBacking = new THREE.Mesh(new THREE.BoxGeometry(6.16, 6.16, 0.12), b4BannerFrameMat);
+  b4BannerBacking.position.set(0, 5.75, 6.78);
+  bldg04.add(b4BannerBacking);
+
+  const b4BannerFace = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 5.9), b4BannerMat);
+  b4BannerFace.position.set(0, 5.75, 6.86);
+  bldg04.add(b4BannerFace);
+
+  // Two top accent spotlights illuminating the BLDG 04 admission banner
+  for (const lx of [-1.75, 1.75]) {
+    const lampArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.55), matTrimSlate);
+    lampArm.position.set(lx, 9.0, 6.98);
+    bldg04.add(lampArm);
+    const lampHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.22), matLampBulb);
+    lampHead.position.set(lx, 8.94, 7.22);
+    bldg04.add(lampHead);
+  }
+
   for (const hz of [-2.8, 0.5, 3.0]) {
     const ac = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, 1.3), matHvac);
     ac.position.set(0, 9.35, hz);
@@ -1653,9 +1844,32 @@ export function buildCampusScene(
     bldg05.add(sideWall);
   }
 
-  const b5TopPurple = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.72, 9.9), matPurpleSoft);
-  b5TopPurple.position.set(-0.2, 22.35, 0.0);
+  const b5TopPurple = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.96, 9.9), matPurpleSoft);
+  b5TopPurple.position.set(-0.2, 22.46, 0.0);
   bldg05.add(b5TopPurple);
+
+  // University title sign "มหาวิทยาลัยเทคโนโลยีราชมงคลตะวันออก" along the top purple fascia band of BLDG 05
+  const b5TopTitleTex = createBuildingSignTextTexture('มหาวิทยาลัยเทคโนโลยีราชมงคลตะวันออก', maxAnisotropy, {
+    width: 1600,
+    height: 144,
+    fontSize: 66,
+    color: '#ffffff',
+    shadow: true,
+  });
+  const b5TopTitleMat = new THREE.MeshStandardMaterial({
+    map: b5TopTitleTex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: b5TopTitleTex,
+    emissiveIntensity: 0.42,
+    transparent: true,
+    alphaTest: 0.05,
+    roughness: 0.35,
+    metalness: 0.05,
+  });
+  disposables.push(b5TopTitleTex, b5TopTitleMat);
+  const b5TopTitleSign = new THREE.Mesh(new THREE.PlaneGeometry(12.15, 0.88), b5TopTitleMat);
+  b5TopTitleSign.position.set(-0.2, 22.46, 5.02);
+  bldg05.add(b5TopTitleSign);
 
   const b5LeftTower = new THREE.Mesh(new THREE.BoxGeometry(3.2, 22.6, 4.4), matPureWhite);
   b5LeftTower.position.set(-8.1, 11.95, 2.2);
@@ -1676,10 +1890,23 @@ export function buildCampusScene(
     rw.position.set(8.2, fy, -0.8);
     bldg05.add(rw);
   }
-  const b5Emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.16, 12), matGold);
-  b5Emblem.rotation.x = Math.PI / 2;
-  b5Emblem.position.set(8.6, 20.6, 3.05);
+  const b5Emblem = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.3), rmuttoLogoMat);
+  b5Emblem.position.set(8.2, 20.5, 3.08);
   bldg05.add(b5Emblem);
+
+  // Thai building title "อาคารจักรพงษ์" mounted directly below the RMUTTO logo on BLDG 05
+  const b5NameTex = createBuildingSignTextTexture('อาคารจักรพงษ์', maxAnisotropy);
+  const b5NameMat = new THREE.MeshStandardMaterial({
+    map: b5NameTex,
+    transparent: true,
+    alphaTest: 0.08,
+    roughness: 0.45,
+    metalness: 0.1,
+  });
+  disposables.push(b5NameTex, b5NameMat);
+  const b5NameSign = new THREE.Mesh(new THREE.PlaneGeometry(4.35, 1.08), b5NameMat);
+  b5NameSign.position.set(8.2, 18.18, 3.08);
+  bldg05.add(b5NameSign);
 
   const b5SolarRoof = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.35, 9.2), matSolar);
   b5SolarRoof.position.set(-0.2, 23.15, 0.0);
@@ -1691,6 +1918,9 @@ export function buildCampusScene(
 
   addContactShadow(1.5, -12.5, 19.0, 12.2);
   addShadows(bldg05);
+  b5Emblem.castShadow = false;
+  b5NameSign.castShadow = false;
+  b5TopTitleSign.castShadow = false;
   markLocation(bldg05, 'bldg-05', clickableMeshes);
   scene.add(bldg05);
   interactiveGroups.set('bldg-05', bldg05);
@@ -2159,7 +2389,7 @@ export function buildCampusScene(
     [3.1, 14.8, 1.12, false],
     [11.8, 12.8, 1.1, false],
     [11.8, 6.5, 1.15, true],
-    [7.2, 17.4, 1.18, false],
+    [11.4, 17.2, 1.12, false],
     // Along Front Fence (framing front-fence parking, guardhouse, sign & flagpole!)
     [-37.0, 23.8, 1.18, false],
     [-33.0, 23.8, 1.1, true],
@@ -2643,6 +2873,30 @@ export function buildCampusScene(
       ],
       baseY: CAMPUS_Y + 0.16,
       count: 2,
+    },
+    // Route 9: Walking underneath BLDG 06 open L-shaped 1st-floor study lounge (central aisle between the 9 seating sets!)
+    {
+      waypoints: [
+        [-13.8, -17.45],
+        [-27.25, -17.45],
+        [-27.25, -5.6],
+        [-28.15, -5.6],
+        [-28.15, -18.35],
+        [-13.8, -18.35],
+      ],
+      baseY: CAMPUS_Y + 0.21,
+      count: 5,
+    },
+    // Route 10: Walking in & out of BLDG 06 open 1st floor to the courtyard walkway toward BLDG 05 & BLDG 09
+    {
+      waypoints: [
+        [-27.7, -17.9],
+        [-10.4, -17.9],
+        [-10.4, -3.2],
+        [-27.7, -3.2],
+      ],
+      baseY: CAMPUS_Y + 0.16,
+      count: 3,
     },
   ];
 

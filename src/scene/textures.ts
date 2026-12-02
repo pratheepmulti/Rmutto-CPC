@@ -326,3 +326,52 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   tex.needsUpdate = true;
   return tex;
 }
+
+/** Crisp Thai architectural building wall lettering (e.g. "อาคารจักรพงษ์" or fascia university title) */
+export function createBuildingSignTextTexture(
+  text: string,
+  maxAnisotropy: number,
+  options?: {
+    width?: number;
+    height?: number;
+    fontSize?: number;
+    color?: string;
+    shadow?: boolean;
+  }
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = options?.width ?? 768;
+  canvas.height = options?.height ?? 192;
+  const ctx = canvas.getContext('2d')!;
+  const fontSize = options?.fontSize ?? 84;
+  const color = options?.color ?? '#111827';
+  const withShadow = options?.shadow ?? false;
+
+  const drawText = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.font = `700 ${fontSize}px "Prompt", "IBM Plex Sans Thai", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (withShadow) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.fillText(text, canvas.width / 2 + 2, canvas.height / 2 + 3, canvas.width - 36);
+    }
+
+    ctx.fillStyle = color;
+    ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1, canvas.width - 36);
+  };
+
+  drawText();
+  const tex = finalizeColorTexture(canvas, maxAnisotropy);
+
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts.ready.then(() => {
+      drawText();
+      tex.needsUpdate = true;
+    });
+  }
+
+  return tex;
+}
