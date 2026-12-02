@@ -1010,7 +1010,7 @@ export function buildCampusScene(
   bldg09.add(b9LoungeLight);
   nightPointLights.push(b9LoungeLight);
 
-  // Helper: Cute seated student working at a table under BLDG 09 (with laptop / notebook!)
+  // Helper: Cute seated student in Traditional Thai Attire (ชุดไทย) working under BLDG 09!
   const matLaptopBody = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.5 });
   const matLaptopScreen = new THREE.MeshStandardMaterial({
     color: 0xbfdbfe,
@@ -1021,11 +1021,35 @@ export function buildCampusScene(
   const matNotebook = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.75 });
   const b9SkinPalette = [0xf5cfa0, 0xf0c294, 0xe8b584, 0xf8d8b4];
   const b9HairPalette = [0x1e1b18, 0x2c221e, 0x3b2a22];
-  const b9ShirtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78, flatShading: true });
-  const b9BottomMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.82, flatShading: true });
-  const b9TieMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.6 });
-  const b9ShoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-  disposables.push(matLaptopBody, matLaptopScreen, matNotebook, b9ShirtMat, b9BottomMat, b9TieMat, b9ShoeMat);
+  const b9SabaiColors = [0xf472b6, 0xfbbf24, 0xa855f7, 0x10b981, 0x38bdf8, 0xf97316];
+  const b9PhaSinColors = [0x7e22ce, 0xbe123c, 0x1d4ed8, 0x047857, 0x9a3412, 0x86198f];
+  const b9RajTunicColors = [0xfffbeb, 0xfef3c7, 0xe0f2fe, 0xf3e8ff, 0xfce7f3];
+  const b9ChongColors = [0x581c87, 0x991b1b, 0x1e3a8a, 0x065f46, 0x92400e];
+  const b9DarkShoeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+  const b9SockMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 });
+  const b9SabaiMats = b9SabaiColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.16, flatShading: true })
+  );
+  const b9PhaSinMats = b9PhaSinColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.12, flatShading: true })
+  );
+  const b9RajMats = b9RajTunicColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.58, metalness: 0.08, flatShading: true })
+  );
+  const b9ChongMats = b9ChongColors.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.1, flatShading: true })
+  );
+  disposables.push(
+    matLaptopBody,
+    matLaptopScreen,
+    matNotebook,
+    b9DarkShoeMat,
+    b9SockMat,
+    ...b9SabaiMats,
+    ...b9PhaSinMats,
+    ...b9RajMats,
+    ...b9ChongMats
+  );
 
   const createSeatedStudent = (x: number, z: number, rotY: number, seed: number): THREE.Group => {
     const sg = new THREE.Group();
@@ -1044,16 +1068,61 @@ export function buildCampusScene(
     });
     disposables.push(skinMat, hairMat);
 
-    // Seated torso leaning slightly forward toward table
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.2), b9ShirtMat);
-    torso.position.set(0, 0.68, 0.03);
-    torso.rotation.x = 0.16;
-    sg.add(torso);
+    const sabaiMat = b9SabaiMats[seed % b9SabaiMats.length];
+    const phaSinMat = b9PhaSinMats[(seed * 3) % b9PhaSinMats.length];
+    const rajMat = b9RajMats[seed % b9RajMats.length];
+    const chongMat = b9ChongMats[(seed * 2) % b9ChongMats.length];
 
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.2, 0.04), b9TieMat);
-    tie.position.set(0, 0.68, 0.14);
-    tie.rotation.x = 0.16;
-    sg.add(tie);
+    if (isFemale) {
+      // ชุดไทยห่มสไบ + ผ้าซิ่น + เข็มขัดทอง
+      const upperBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.19), skinMat);
+      upperBase.position.set(0, 0.69, 0.03);
+      upperBase.rotation.x = 0.16;
+      sg.add(upperBase);
+
+      // Draped silk sabai wrap across chest
+      const sabaiWrap = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.22), sabaiMat);
+      sabaiWrap.position.set(0, 0.65, 0.035);
+      sabaiWrap.rotation.x = 0.16;
+      sg.add(sabaiWrap);
+
+      // Diagonal shoulder sabai sash + trailing back drape
+      const sabaiSash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.23), sabaiMat);
+      sabaiSash.position.set(-0.04, 0.72, 0.03);
+      sabaiSash.rotation.set(0.16, 0, 0.46);
+      sg.add(sabaiSash);
+
+      const sabaiTail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.05), sabaiMat);
+      sabaiTail.position.set(-0.09, 0.62, -0.11);
+      sabaiTail.rotation.x = 0.28;
+      sg.add(sabaiTail);
+
+      // Gold belt (เข็มขัดทอง)
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.06, 0.24), matGold);
+      belt.position.set(0, 0.51, 0.04);
+      sg.add(belt);
+    } else {
+      // ชุดไทยราชปะแตน / เสื้อพระราชทานคอตั้ง + ผ้าคาดเอว
+      const tunic = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.41, 0.21), rajMat);
+      tunic.position.set(0, 0.68, 0.03);
+      tunic.rotation.x = 0.16;
+      sg.add(tunic);
+
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.08, 8), rajMat);
+      collar.position.set(0, 0.9, 0.06);
+      sg.add(collar);
+
+      // Gold Raj Pattern buttons down front
+      const buttons = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.28, 0.03), matGold);
+      buttons.position.set(0, 0.71, 0.14);
+      buttons.rotation.x = 0.16;
+      sg.add(buttons);
+
+      // Colorful Thai silk waist sash (ผ้าคาดเอว)
+      const waistSash = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.24), sabaiMat);
+      waistSash.position.set(0, 0.52, 0.04);
+      sg.add(waistSash);
+    }
 
     // Head & Hair tilted slightly down focusing on work
     const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.175, 1), skinMat);
@@ -1069,29 +1138,51 @@ export function buildCampusScene(
     sg.add(hair);
 
     if (isFemale) {
-      const pony = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6), hairMat);
-      pony.position.set(0, 1.0, -0.1);
-      pony.rotation.x = -0.5;
-      sg.add(pony);
+      // Traditional Thai hair bun (มวยผม) + golden hairpin (ปิ่นทอง)
+      const bun = new THREE.Mesh(new THREE.DodecahedronGeometry(0.105, 0), hairMat);
+      bun.position.set(0, 1.06, -0.12);
+      sg.add(bun);
+      const pin = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), matGold);
+      pin.position.set(0.08, 1.1, -0.1);
+      sg.add(pin);
     }
 
-    // Seated hips / skirt / thighs resting on bench (y ≈ 0.44) + lower legs down
-    const hip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.3), b9BottomMat);
+    // Seated hips: Pha Sin (ผ้าซิ่น + เชิงทอง) for female, Chong Kraben (โจงกระเบน) for male
+    const hip = new THREE.Mesh(
+      new THREE.BoxGeometry(isFemale ? 0.36 : 0.39, 0.18, 0.31),
+      isFemale ? phaSinMat : chongMat
+    );
     hip.position.set(0, 0.44, 0.06);
     sg.add(hip);
 
-    for (const lx of [-0.09, 0.09]) {
-      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), isFemale ? skinMat : b9BottomMat);
-      shin.position.set(lx, 0.22, 0.2);
-      sg.add(shin);
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.16), b9ShoeMat);
-      shoe.position.set(lx, 0.04, 0.23);
-      sg.add(shoe);
+    if (isFemale) {
+      // Long seated Pha Sin covering shins with golden hem border
+      const skirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.34, 0.16), phaSinMat);
+      skirtFront.position.set(0, 0.24, 0.19);
+      sg.add(skirtFront);
+      const goldHem = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.065, 0.17), matGold);
+      goldHem.position.set(0, 0.09, 0.19);
+      sg.add(goldHem);
+      for (const lx of [-0.09, 0.09]) {
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.15), matGold);
+        shoe.position.set(lx, 0.035, 0.23);
+        sg.add(shoe);
+      }
+    } else {
+      // Male seated Chong Kraben upper + white knee socks & dark dress shoes
+      for (const lx of [-0.09, 0.09]) {
+        const sock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.1), b9SockMat);
+        sock.position.set(lx, 0.22, 0.2);
+        sg.add(sock);
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.16), b9DarkShoeMat);
+        shoe.position.set(lx, 0.04, 0.23);
+        sg.add(shoe);
+      }
     }
 
-    // Arms reaching forward onto table surface (typing / writing)
+    // Arms reaching forward onto table surface (bare + gold bangle for female, Raj sleeve for male)
     for (const ax of [-0.21, 0.21]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.09), b9ShirtMat);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.09), isFemale ? skinMat : rajMat);
       arm.position.set(ax, 0.72, 0.17);
       arm.rotation.x = -1.05;
       sg.add(arm);
@@ -1218,6 +1309,44 @@ export function buildCampusScene(
     const endW = new THREE.Mesh(new THREE.BoxGeometry(9.6, 8.8, 0.45), matCreamWall);
     endW.position.set(0, 8.0, ez);
     bldg09.add(endW);
+  }
+
+  // Large framed celebratory vinyl banner on the blank front (+Z) wall of BLDG 09
+  const b9BannerTex = new THREE.TextureLoader().load('/assets/aistudio/image_3f638eb7.png');
+  b9BannerTex.colorSpace = THREE.SRGBColorSpace;
+  b9BannerTex.anisotropy = Math.min(8, maxAnisotropy);
+
+  const b9BannerFrameMat = new THREE.MeshStandardMaterial({
+    color: 0xd97706,
+    roughness: 0.35,
+    metalness: 0.45,
+  });
+  const b9BannerMat = new THREE.MeshStandardMaterial({
+    map: b9BannerTex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: b9BannerTex,
+    emissiveIntensity: 0.25,
+    roughness: 0.45,
+    metalness: 0.04,
+  });
+  disposables.push(b9BannerTex, b9BannerFrameMat, b9BannerMat);
+
+  const b9BannerBacking = new THREE.Mesh(new THREE.BoxGeometry(6.08, 7.98, 0.12), b9BannerFrameMat);
+  b9BannerBacking.position.set(0, 8.02, 7.68);
+  bldg09.add(b9BannerBacking);
+
+  const b9BannerFace = new THREE.Mesh(new THREE.PlaneGeometry(5.82, 7.72), b9BannerMat);
+  b9BannerFace.position.set(0, 8.02, 7.76);
+  bldg09.add(b9BannerFace);
+
+  // Two small top accent lamps illuminating the BLDG 09 front banner
+  for (const lx of [-1.8, 1.8]) {
+    const lampArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.55), matTrimSlate);
+    lampArm.position.set(lx, 12.06, 7.9);
+    bldg09.add(lampArm);
+    const lampHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.22), matLampBulb);
+    lampHead.position.set(lx, 12.0, 8.15);
+    bldg09.add(lampHead);
   }
 
   // Signature Bright Terracotta-Orange Pitched Roof + Top Fascia!
@@ -2330,60 +2459,91 @@ export function buildCampusScene(
   });
 
   // =========================================================================
-  // 8B. CUTE LOW-POLY WALKING UNIVERSITY STUDENTS (นักศึกษาเดินไปมาในมหาวิทยาลัย)
+  // 8B. CUTE LOW-POLY WALKING STUDENTS IN TRADITIONAL THAI ATTIRE (นักศึกษาใส่ชุดไทยเดินไปมา)
   // =========================================================================
   const skinPalette = [0xf5cfa0, 0xf0c294, 0xe8b584, 0xf8d8b4];
   const hairPalette = [0x1e1b18, 0x2c221e, 0x3b2a22, 0x18181b];
-  const bagPalette = [0x7e22ce, 0xef4444, 0x0ea5e9, 0xf59e0b, 0x10b981, 0xec4899, 0x3b82f6, 0xf97316];
-  const shirtCasualPalette = [0xf8fafc, 0xf8fafc, 0xf8fafc, 0xeef2ff, 0xfef3c7, 0xf3e8ff];
+  // Vivid Thai silk palettes: Sabai (สไบ), Pha Sin (ผ้าซิ่น), Raj Pattern tunic (เสื้อราชปะแตน), Chong Kraben (โจงกระเบน)
+  const sabaiPalette = [0xf472b6, 0xfbbf24, 0xa855f7, 0x10b981, 0x38bdf8, 0xf97316, 0xe879f9];
+  const phaSinPalette = [0x7e22ce, 0xbe123c, 0x1d4ed8, 0x047857, 0x9a3412, 0x86198f, 0x0f766e];
+  const rajTunicPalette = [0xfffbeb, 0xfef3c7, 0xe0f2fe, 0xf3e8ff, 0xfce7f3, 0xecfdf5];
+  const chongPalette = [0x581c87, 0x991b1b, 0x1e3a8a, 0x065f46, 0x92400e, 0x701a75];
 
-  const stShirtMats = shirtCasualPalette.map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.78, flatShading: true })
-  );
   const stSkinMats = skinPalette.map(
     (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72, flatShading: true })
   );
   const stHairMats = hairPalette.map(
     (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true })
   );
-  const stBagMats = bagPalette.map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, flatShading: true })
+  const stSabaiMats = sabaiPalette.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.44, metalness: 0.16, flatShading: true })
   );
-  const stBottomDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.82, flatShading: true });
-  const stBottomNavyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.82, flatShading: true });
-  const stShoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-  const stTieMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.6 });
+  const stPhaSinMats = phaSinPalette.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.54, metalness: 0.12, flatShading: true })
+  );
+  const stRajMats = rajTunicPalette.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.58, metalness: 0.08, flatShading: true })
+  );
+  const stChongMats = chongPalette.map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.1, flatShading: true })
+  );
+  const stSockWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 });
+  const stDressShoeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
 
   const stHeadGeo = new THREE.DodecahedronGeometry(0.19, 1);
   const stHairCapGeo = new THREE.SphereGeometry(0.205, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.62);
-  const stPonytailGeo = new THREE.ConeGeometry(0.1, 0.28, 6);
+  const stHairBunGeo = new THREE.DodecahedronGeometry(0.11, 0);
+  const stHairPinGeo = new THREE.SphereGeometry(0.048, 6, 6);
   const stTorsoGeo = new THREE.BoxGeometry(0.36, 0.44, 0.22);
-  const stTieGeo = new THREE.BoxGeometry(0.06, 0.24, 0.04);
-  const stSkirtGeo = new THREE.CylinderGeometry(0.16, 0.25, 0.34, 8);
-  const stLegGeo = new THREE.BoxGeometry(0.12, 0.42, 0.12);
-  const stShoeGeo = new THREE.BoxGeometry(0.13, 0.09, 0.18);
+  const stFemaleTorsoGeo = new THREE.BoxGeometry(0.33, 0.42, 0.2);
+  const stSabaiWrapGeo = new THREE.BoxGeometry(0.36, 0.3, 0.23);
+  const stSabaiSashGeo = new THREE.BoxGeometry(0.15, 0.48, 0.24);
+  const stSabaiTailGeo = new THREE.BoxGeometry(0.17, 0.56, 0.05);
+  const stGoldBeltGeo = new THREE.BoxGeometry(0.38, 0.065, 0.25);
+  const stCollarGeo = new THREE.CylinderGeometry(0.11, 0.12, 0.085, 8);
+  const stButtonsGeo = new THREE.BoxGeometry(0.038, 0.32, 0.035);
+  const stWaistSashGeo = new THREE.BoxGeometry(0.4, 0.11, 0.26);
+  const stPhaSinGeo = new THREE.CylinderGeometry(0.17, 0.22, 0.48, 8);
+  const stPhaSinHemGeo = new THREE.CylinderGeometry(0.215, 0.225, 0.085, 8);
+  const stChongHipGeo = new THREE.CylinderGeometry(0.2, 0.26, 0.26, 8);
+  const stLegUpperGeo = new THREE.BoxGeometry(0.145, 0.21, 0.145);
+  const stLegLowerGeo = new THREE.BoxGeometry(0.11, 0.23, 0.11);
+  const stLegFullGeo = new THREE.BoxGeometry(0.115, 0.42, 0.115);
+  const stShoeGeo = new THREE.BoxGeometry(0.13, 0.085, 0.18);
   const stArmGeo = new THREE.BoxGeometry(0.1, 0.38, 0.1);
-  const stBagGeo = new THREE.BoxGeometry(0.26, 0.32, 0.14);
+  const stBangleGeo = new THREE.CylinderGeometry(0.062, 0.062, 0.04, 8);
 
   disposables.push(
-    ...stShirtMats,
     ...stSkinMats,
     ...stHairMats,
-    ...stBagMats,
-    stBottomDarkMat,
-    stBottomNavyMat,
-    stShoeMat,
-    stTieMat,
+    ...stSabaiMats,
+    ...stPhaSinMats,
+    ...stRajMats,
+    ...stChongMats,
+    stSockWhiteMat,
+    stDressShoeMat,
     stHeadGeo,
     stHairCapGeo,
-    stPonytailGeo,
+    stHairBunGeo,
+    stHairPinGeo,
     stTorsoGeo,
-    stTieGeo,
-    stSkirtGeo,
-    stLegGeo,
+    stFemaleTorsoGeo,
+    stSabaiWrapGeo,
+    stSabaiSashGeo,
+    stSabaiTailGeo,
+    stGoldBeltGeo,
+    stCollarGeo,
+    stButtonsGeo,
+    stWaistSashGeo,
+    stPhaSinGeo,
+    stPhaSinHemGeo,
+    stChongHipGeo,
+    stLegUpperGeo,
+    stLegLowerGeo,
+    stLegFullGeo,
     stShoeGeo,
     stArmGeo,
-    stBagGeo
+    stBangleGeo
   );
 
   const studentRoutes: Array<{ waypoints: Array<[number, number]>; baseY: number; count: number }> = [
@@ -2498,25 +2658,10 @@ export function buildCampusScene(
 
       const skinMat = stSkinMats[idx % stSkinMats.length];
       const hairMat = stHairMats[(idx * 3) % stHairMats.length];
-      const shirtMat = stShirtMats[idx % stShirtMats.length];
-      const bottomMat = idx % 3 === 0 ? stBottomNavyMat : stBottomDarkMat;
-      const bagMat = stBagMats[(idx * 5) % stBagMats.length];
-
-      // Torso (white Thai university shirt + subtle purple necktie/collar)
-      const torso = new THREE.Mesh(stTorsoGeo, shirtMat);
-      torso.position.y = 0.78;
-      torso.castShadow = true;
-      bodyGroup.add(torso);
-
-      const tie = new THREE.Mesh(stTieGeo, stTieMat);
-      tie.position.set(0, 0.78, 0.115);
-      bodyGroup.add(tie);
-
-      // Cute colorful backpack on back (-Z)
-      const bag = new THREE.Mesh(stBagGeo, bagMat);
-      bag.position.set(0, 0.78, -0.17);
-      bag.castShadow = true;
-      bodyGroup.add(bag);
+      const sabaiMat = stSabaiMats[idx % stSabaiMats.length];
+      const phaSinMat = stPhaSinMats[(idx * 2) % stPhaSinMats.length];
+      const rajMat = stRajMats[idx % stRajMats.length];
+      const chongMat = stChongMats[(idx * 3) % stChongMats.length];
 
       // Head + Hair
       const head = new THREE.Mesh(stHeadGeo, skinMat);
@@ -2530,30 +2675,108 @@ export function buildCampusScene(
       bodyGroup.add(hairCap);
 
       if (isFemale) {
-        // Pleated student skirt
-        const skirt = new THREE.Mesh(stSkirtGeo, bottomMat);
-        skirt.position.y = 0.48;
-        skirt.castShadow = true;
-        bodyGroup.add(skirt);
+        // Female Traditional Thai Attire: ชุดไทยห่มสไบเฉียง + เข็มขัดทอง + ผ้าซิ่นเชิงทอง + มวยผมปิ่นทอง
+        const baseUpper = new THREE.Mesh(stFemaleTorsoGeo, skinMat);
+        baseUpper.position.y = 0.78;
+        baseUpper.castShadow = true;
+        bodyGroup.add(baseUpper);
 
-        // Cute ponytail at back of head
-        const ponytail = new THREE.Mesh(stPonytailGeo, hairMat);
-        ponytail.position.set(0, 1.14, -0.18);
-        ponytail.rotation.x = -0.55;
-        bodyGroup.add(ponytail);
+        const sabaiWrap = new THREE.Mesh(stSabaiWrapGeo, sabaiMat);
+        sabaiWrap.position.y = 0.74;
+        sabaiWrap.castShadow = true;
+        bodyGroup.add(sabaiWrap);
+
+        // Diagonal sabai draped over left shoulder
+        const sabaiSash = new THREE.Mesh(stSabaiSashGeo, sabaiMat);
+        sabaiSash.position.set(-0.04, 0.81, 0);
+        sabaiSash.rotation.z = 0.45;
+        sabaiSash.castShadow = true;
+        bodyGroup.add(sabaiSash);
+
+        // Flowing sabai tail down the back (-Z)
+        const sabaiTail = new THREE.Mesh(stSabaiTailGeo, sabaiMat);
+        sabaiTail.position.set(-0.1, 0.68, -0.14);
+        sabaiTail.rotation.x = 0.14;
+        sabaiTail.castShadow = true;
+        bodyGroup.add(sabaiTail);
+
+        // Golden waist belt (เข็มขัดทอง)
+        const goldBelt = new THREE.Mesh(stGoldBeltGeo, matGold);
+        goldBelt.position.y = 0.58;
+        bodyGroup.add(goldBelt);
+
+        // Long Pha Sin wrap skirt (ผ้าซิ่น) with golden hem border (เชิงทอง)
+        const phaSin = new THREE.Mesh(stPhaSinGeo, phaSinMat);
+        phaSin.position.y = 0.36;
+        phaSin.castShadow = true;
+        bodyGroup.add(phaSin);
+
+        const phaSinHem = new THREE.Mesh(stPhaSinHemGeo, matGold);
+        phaSinHem.position.y = 0.135;
+        bodyGroup.add(phaSinHem);
+
+        // Traditional Thai chignon bun (มวยผม) + gold hairpin (ปิ่นทอง)
+        const bun = new THREE.Mesh(stHairBunGeo, hairMat);
+        bun.position.set(0, 1.19, -0.18);
+        bodyGroup.add(bun);
+
+        const pin = new THREE.Mesh(stHairPinGeo, matGold);
+        pin.position.set(0.08, 1.24, -0.16);
+        bodyGroup.add(pin);
+      } else {
+        // Male Traditional Thai Attire: เสื้อราชปะแตน / เสื้อพระราชทานคอตั้ง + ผ้าคาดเอว + โจงกระเบน + ถุงเท้ายาว
+        const torso = new THREE.Mesh(stTorsoGeo, rajMat);
+        torso.position.y = 0.78;
+        torso.castShadow = true;
+        bodyGroup.add(torso);
+
+        const collar = new THREE.Mesh(stCollarGeo, rajMat);
+        collar.position.y = 1.02;
+        bodyGroup.add(collar);
+
+        // Gold front buttons
+        const buttons = new THREE.Mesh(stButtonsGeo, matGold);
+        buttons.position.set(0, 0.81, 0.115);
+        bodyGroup.add(buttons);
+
+        // Silk waist sash (ผ้าคาดเอว)
+        const waistSash = new THREE.Mesh(stWaistSashGeo, sabaiMat);
+        waistSash.position.y = 0.59;
+        waistSash.castShadow = true;
+        bodyGroup.add(waistSash);
+
+        // Draped upper Chong Kraben volume at hips (โจงกระเบน)
+        const chongHip = new THREE.Mesh(stChongHipGeo, chongMat);
+        chongHip.position.y = 0.45;
+        chongHip.castShadow = true;
+        bodyGroup.add(chongHip);
       }
 
       // Articulated Left & Right Legs (pivoted at hip y = 0.46)
       const makeLeg = (lx: number): THREE.Group => {
         const pivot = new THREE.Group();
         pivot.position.set(lx, 0.46, 0);
-        const legMesh = new THREE.Mesh(stLegGeo, isFemale ? skinMat : bottomMat);
-        legMesh.position.y = -0.21;
-        legMesh.castShadow = true;
-        pivot.add(legMesh);
-        const shoeMesh = new THREE.Mesh(stShoeGeo, stShoeMat);
-        shoeMesh.position.set(0, -0.42, 0.03);
-        pivot.add(shoeMesh);
+        if (isFemale) {
+          const legMesh = new THREE.Mesh(stLegFullGeo, skinMat);
+          legMesh.position.y = -0.21;
+          pivot.add(legMesh);
+          const shoeMesh = new THREE.Mesh(stShoeGeo, matGold);
+          shoeMesh.position.set(0, -0.42, 0.03);
+          pivot.add(shoeMesh);
+        } else {
+          // Male: Chong Kraben upper thigh + white knee sock + dark traditional shoe
+          const upper = new THREE.Mesh(stLegUpperGeo, chongMat);
+          upper.position.y = -0.11;
+          upper.castShadow = true;
+          pivot.add(upper);
+          const sock = new THREE.Mesh(stLegLowerGeo, stSockWhiteMat);
+          sock.position.y = -0.31;
+          sock.castShadow = true;
+          pivot.add(sock);
+          const shoeMesh = new THREE.Mesh(stShoeGeo, stDressShoeMat);
+          shoeMesh.position.set(0, -0.42, 0.03);
+          pivot.add(shoeMesh);
+        }
         return pivot;
       };
       const leftLeg = makeLeg(-0.1);
@@ -2564,10 +2787,16 @@ export function buildCampusScene(
       const makeArm = (ax: number): THREE.Group => {
         const pivot = new THREE.Group();
         pivot.position.set(ax, 0.96, 0);
-        const armMesh = new THREE.Mesh(stArmGeo, shirtMat);
+        const armMesh = new THREE.Mesh(stArmGeo, isFemale ? skinMat : rajMat);
         armMesh.position.y = -0.16;
         armMesh.castShadow = true;
         pivot.add(armMesh);
+        if (isFemale) {
+          // Delicate golden wrist bangle (กำไลทอง)
+          const bangle = new THREE.Mesh(stBangleGeo, matGold);
+          bangle.position.y = -0.3;
+          pivot.add(bangle);
+        }
         return pivot;
       };
       const leftArm = makeArm(-0.24);

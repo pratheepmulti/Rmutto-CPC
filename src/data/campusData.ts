@@ -132,8 +132,8 @@ export const CAMPUS_LOCATIONS: CampusLocation[] = [
     ],
     referenceImage: '/assets/aistudio/b9_999b7e22.jfif',
     labelPosition: [-19.0, 16.0, 5.5],
-    cameraTarget: [-19.0, 3.8, 5.5],
-    cameraPosition: [-5.5, 11.5, 21.5],
+    cameraTarget: [-19.0, 5.4, 7.2],
+    cameraPosition: [-10.5, 11.0, 24.5],
   },
   {
     id: 'coffee-shop',

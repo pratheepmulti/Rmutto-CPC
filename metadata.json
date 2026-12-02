@@ -2,5 +2,7 @@
   "name": "แผนที่ 3 มิติ มทร.ตะวันออก เขตพื้นที่จักรพงษภูวนารถ",
   "description": "เว็บแอปพลิเคชันแผนที่มหาวิทยาลัย 3 มิติแบบโต้ตอบได้ สไตล์ Low-Poly สีสันสดใส สำหรับมหาวิทยาลัยเทคโนโลยีราชมงคลตะวันออก เขตพื้นที่จักรพงษภูวนารถ",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
